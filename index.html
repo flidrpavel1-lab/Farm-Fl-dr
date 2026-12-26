@@ -1,0 +1,146 @@
+<!doctype html>
+<html lang="cs"><head><meta charset="utf-8"><title>Farma Flídr – Osík 119</title>
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="theme-color" content="#14532d"><meta name="apple-mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-title" content="Farma Flídr">
+<style>
+:root{color-scheme:light;--bg:#eef0ee;--card:#fff;--ink:#14241a;--mut:#566359;--g:#14532d;--on:#fff;--acc:#166534;--line:#d3d9d4;--warn:#fde68a;--red:#b91c1c;box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}
+@media(prefers-color-scheme:dark){:root:not([data-theme=light]){color-scheme:dark;--bg:#0e1511;--card:#18221c;--ink:#eaf2ec;--mut:#a3b3a8;--acc:#6ee79a;--line:#2e3d33;--warn:#6b4e06;--red:#f87171}}
+:root[data-theme=dark]{color-scheme:dark;--bg:#0e1511;--card:#18221c;--ink:#eaf2ec;--mut:#a3b3a8;--acc:#6ee79a;--line:#2e3d33;--warn:#6b4e06;--red:#f87171}
+*{box-sizing:border-box}html{scroll-padding-top:env(safe-area-inset-top,0px)}body{margin:0;background:var(--bg);color:var(--ink);font:17px/1.4 Barlow,system-ui,sans-serif}
+header{background:var(--g);color:var(--on);padding:14px 16px;font-weight:700;font-size:21px;display:flex;justify-content:space-between;align-items:center;gap:8px}
+main{padding:14px 14px 90px;max-width:1100px}h2{margin:18px 0 8px;font-size:20px}
+nav{position:fixed;left:0;right:0;bottom:0;display:grid;grid-template-columns:repeat(7,1fr);background:var(--g);padding-bottom:env(safe-area-inset-bottom,0px)}
+nav button{background:none;color:#fff;border:0;min-height:60px;font-size:12px;padding:4px 0}nav button.on{background:#fff;color:#14532d}
+@media(min-width:800px){nav{right:auto;top:0;width:180px;display:block;padding-top:70px}nav button{display:block;width:100%;font-size:17px;text-align:left;padding:0 18px}header,main{margin-left:180px}main{padding-bottom:30px}}
+button,input,select,textarea,.btn{font:inherit;min-height:48px;border-radius:8px}
+button,.btn{border:1px solid var(--g);background:var(--g);color:#fff;font-weight:600;padding:8px 14px;cursor:pointer;text-decoration:none;display:inline-flex;align-items:center;justify-content:center}
+.alt{background:var(--card);color:var(--acc);border-color:var(--acc)}
+input,select,textarea{width:100%;border:1px solid var(--line);background:var(--card);color:var(--ink);padding:8px 10px}
+label{display:block;margin:8px 0;font-weight:600}
+.grid{display:grid;gap:10px;grid-template-columns:repeat(auto-fit,minmax(150px,1fr))}
+.card{background:var(--card);border:1px solid var(--line);border-radius:10px;padding:12px;margin-bottom:10px}.grid .card{margin:0}
+.big{font-size:27px;font-weight:700;color:var(--acc)}.mut{color:var(--mut);font-size:15px}
+.row{display:flex;gap:8px;flex-wrap:wrap;align-items:center;margin:8px 0}.tag{background:var(--warn);border-radius:6px;padding:4px 8px;font-weight:700;display:inline-block}
+.wrap{overflow-x:auto}table{border-collapse:collapse;width:100%;background:var(--card);font-variant-numeric:tabular-nums}td,th{border-bottom:1px solid var(--line);padding:8px;text-align:right;white-space:nowrap}td:first-child,th:first-child{text-align:left}
+.bar{height:16px;background:var(--mut);border-radius:3px;min-width:2px;margin:3px 0}
+#ov{position:fixed;inset:0;background:#0008;display:none;overflow:auto;padding:max(12px,env(safe-area-inset-top)) 10px 40px;z-index:5}#box{background:var(--bg);max-width:560px;margin:auto;border-radius:12px;padding:14px}
+img{max-width:100%;border-radius:8px}#msg{color:var(--red);font-weight:700}
+</style></head><body>
+<header><span>Farma Flídr, Osík 119</span><select id="season" aria-label="Sezóna (rok sklizně)" style="width:auto"></select></header>
+<main id="m"></main><nav id="nav"></nav><div id="ov"><div id="box"></div></div>
+<script src="storage.js"></script>
+<script>
+const $=s=>document.querySelector(s);
+const esc=s=>String(s??'').replace(/[&<>"']/g,c=>'&#'+c.charCodeAt(0)+';');
+const num=v=>{const n=parseFloat(String(v??'').replace(/\s/g,'').replace(',','.'));return isFinite(n)?n:0};
+const f=(n,d=0)=>num(n).toLocaleString('cs-CZ',{maximumFractionDigits:d});
+const kc=n=>f(n)+' Kč',dt=s=>s?new Date(s+'T12:00').toLocaleDateString('cs-CZ'):'';
+const uid=()=>Date.now().toString(36)+Math.random().toString(36).slice(2,6);
+const today=()=>new Date(Date.now()-new Date().getTimezoneOffset()*6e4).toISOString().slice(0,10);
+const seasonOf=d=>+d.slice(0,4)+(+d.slice(5,7)>=9?1:0);
+const plus=(d,n)=>{const x=new Date(d+'T12:00Z');x.setUTCDate(x.getUTCDate()+num(n));return x.toISOString().slice(0,10)};
+const T={P:'Postřik',H:'Hnojení',A:'Agrotechnika',S:'Sklizeň'};
+
+function seed(){
+ const F=(id,n,ha,crop,price)=>({id,n,ha,crop,price,lpis:'',gps:'',note:''});
+ const I=(id,n,cat,qty,unit,price,min)=>({id,n,cat,qty,unit,price,min});
+ const L=(type,field,date,name,cost,x)=>({id:uid(),type,field,date,season:2026,name,cost,...x});
+ return{fields:[F('f1','Za humny',22,'Pšenice ozimá',5000),F('f2','Pod lesem',18,'Řepka ozimá',11500),F('f3','U silnice',25,'Ječmen jarní',5200),F('f4','Bramboroviště',1,'Brambory',9000),F('f5','Česnečka',.35,'Česnek',150000)],
+ stock:[I('s1','LAD 27 %','Hnojivo',10,'t',9500,3),I('s2','NPK 15-15-15','Hnojivo',5,'t',14500,2),I('s3','Fungicid','Postřik',60,'l',1400,20),I('s4','Herbicid','Postřik',8,'l',600,20),I('s5','Nafta','Nafta',1500,'l',32,500),I('s6','Osivo ječmene','Osivo',1,'t',13000,.5)],
+ logs:[L('A','f3','2026-03-20','setí',91250,{op:'setí',service:3650,note:'ukázka'}),L('H','f3','2026-04-05','LAD 27 %',47500,{sid:'s1',dose:200,du:'kg',used:5}),L('P','f3','2026-05-12','Herbicid',15000,{sid:'s4',dose:1,du:'l',used:25,phi:60,purpose:'herbicid'}),L('H','f1','2026-03-25','LAD 27 %',62700,{sid:'s1',dose:300,du:'kg',used:6.6}),L('P','f2','2026-04-15','Fungicid',25200,{sid:'s3',dose:1,du:'l',used:18,phi:56,purpose:'fungicid'}),L('S','f3','2026-08-02','Sklizeň',0,{t:155,moist:13.5,price:5200})]}}
+
+let D,broken=false;
+const valid=d=>d&&['fields','stock','logs'].every(k=>Array.isArray(d[k])&&d[k].every(x=>x&&typeof x=='object'));
+async function save(){try{if(broken)throw 1;await Store.save(D);return true}catch(e){alertBox('Data se neuložila. Stáhněte si zálohu JSON.');return false}}
+
+let tab=0,fid=null,season=0,flt={field:'',type:''};
+const fld=id=>D.fields.find(x=>x.id===id),stk=id=>D.stock.find(x=>x.id===id);
+const logs=()=>[...D.logs].sort((a,b)=>b.date.localeCompare(a.date));
+function eco(x){const l=D.logs.filter(a=>a.field===x.id&&a.season===season),s=t=>l.filter(a=>a.type===t).reduce((n,a)=>n+num(a.cost),0),h=l.filter(a=>a.type==='S'),t=h.reduce((n,a)=>n+num(a.t),0),R=h.reduce((n,a)=>n+num(a.t)*num(a.price),0),H=s('H'),P=s('P'),A=s('A')+s('S'),C=H+P+A;return{H,P,A,C,t,R,G:R-C}}
+function logHtml(a){const x=fld(a.field)||{n:'?'};return`<div class="card"><b>${T[a.type]||''}: ${esc(a.name)}</b><div class="mut">${dt(a.date)}, ${esc(x.n)}, sezóna ${esc(a.season)}</div>
+<div>${a.dose?f(a.dose,3)+' '+esc(a.du)+'/ha, ':''}${a.used?'ze skladu '+f(a.used,3)+' '+esc(stk(a.sid)?.unit)+', ':''}${a.fuel?'nafta '+f(a.fuel,1)+' l/ha, ':''}${a.type==='S'?f(a.t,2)+' t, vlhkost '+f(a.moist,1)+' %, '+kc(a.price)+'/t':kc(a.cost)}</div>
+${a.phi?`<span class="tag">Sklizeň nejdříve ${dt(plus(a.date,a.phi))}</span>`:''}<div class="mut">${esc([a.purpose,a.weather,a.note].filter(Boolean).join(', '))}</div><button data-a="edit" data-id="${esc(a.id)}">✏️ Upravit</button> <button class="alt" data-a="dellog" data-id="${esc(a.id)}">Smazat</button></div>`}
+const quick=()=>`<div class="grid">${[['P','+ Zapsat postřik'],['H','+ Zapsat hnojení'],['A','+ Zapsat agrotechniku'],['S','+ Zapsat sklizeň']].map(q=>`<button data-a="log" data-id="${q[0]}">${q[1]}</button>`).join('')}<button class="alt" data-a="recv">+ Příjem na sklad</button></div>`;
+const stat=(l,v)=>`<div class="card"><div class="mut">${l}</div><div class="big">${v}</div></div>`;
+
+const views=[()=>{const e=D.fields.map(eco),low=D.stock.filter(s=>num(s.qty)<=num(s.min));
+return quick()+(low.length?`<div class="card" style="margin-top:10px"><span class="tag">Dochází zásoby</span>${low.map(s=>`<div>${esc(s.n)}: ${f(s.qty,2)} ${esc(s.unit)} (limit ${f(s.min,2)})</div>`).join('')}</div>`:'')+
+`<h2>Sezóna ${season}</h2><div class="grid">${stat('Celková výměra',f(D.fields.reduce((n,x)=>n+num(x.ha),0),2)+' ha')}${stat('Počet polí',D.fields.length)}${stat('Náklady sezóny',kc(e.reduce((n,x)=>n+x.cost,0)))}${stat('Hodnota skladu',kc(D.stock.reduce((n,s)=>n+num(s.qty)*num(s.price),0)))}${stat('Hrubý zisk farmy',kc(e.reduce((n,x)=>n+x.G,0)))}</div><h2>Posledních 5 zásahů</h2>${logs().slice(0,5).map(logHtml).join('')||'<p>Zatím nic.</p>'}`},
+()=>{const x=fld(fid);if(!x)return`<button data-a="field">+ Přidat pole</button><h2>Hony</h2>`+D.fields.map(x=>`<button class="alt card" style="width:100%;justify-content:space-between" data-a="open" data-id="${esc(x.id)}"><span>${esc(x.n)}, ${esc(x.crop)}</span><span>${f(x.ha,2)} ha</span></button>`).join('');
+const e=eco(x),l=logs().filter(a=>a.field===x.id),ph=l.filter(a=>a.phi&&a.season===season).map(a=>plus(a.date,a.phi)).sort().pop();
+return`<button class="alt" data-a="back">Zpět na pole</button><h2>${esc(x.n)}, ${f(x.ha,2)} ha</h2><div class="mut">${esc(x.crop)}, DPB ${esc(x.lpis||'nezadán')} ${esc(x.note)}</div>${ph?`<p class="tag">Sklízet nejdříve ${dt(ph)}</p>`:''}<div class="row"><button data-a="field" data-id="${esc(x.id)}">Upravit pole</button><button class="alt" data-a="delfield" data-id="${esc(x.id)}">Smazat pole</button></div><h2>Celé pole, sezóna ${season}</h2><div class="grid">${stat('Náklady',kc(e.C))}${stat('Tržba',kc(e.R))}${stat('Hrubý zisk',kc(e.G))}</div><h2>Časová osa</h2>${l.map(logHtml).join('')||'<p>Bez zásahů.</p>'}`},
+()=>quick()+`<div class="grid" style="margin-top:10px"><select data-f="field"><option value="">Všechna pole</option>${D.fields.map(x=>`<option value="${esc(x.id)}" ${flt.field===x.id?'selected':''}>${esc(x.n)}</option>`).join('')}</select><select data-f="type"><option value="">Všechny typy</option>${Object.entries(T).map(([k,v])=>`<option value="${k}" ${flt.type===k?'selected':''}>${v}</option>`).join('')}</select></div><p class="mut">Rok se přepíná nahoře jako sezóna.</p>`+(logs().filter(a=>a.season===season&&(!flt.field||a.field===flt.field)&&(!flt.type||a.type===flt.type)).map(logHtml).join('')||'<p>Žádný záznam.</p>'),
+()=>`<div class="row"><button data-a="recv">+ Naskladnit / Příjem</button><button class="alt" data-a="item">+ Nová položka</button></div><div class="wrap"><table><tr><th>Název</th><th>Množství</th><th>Kategorie</th><th>Kč/j.</th><th>Limit</th><th></th></tr>${D.stock.map(s=>`<tr><td>${esc(s.n)}</td><td ${num(s.qty)<=num(s.min)?'class="tag"':''}>${f(s.qty,3)} ${esc(s.unit)}</td><td>${esc(s.cat)}</td><td>${f(s.price,2)}</td><td>${f(s.min,2)}</td><td><button class="alt" data-a="item" data-id="${esc(s.id)}">Upravit</button></td></tr>`).join('')}</table></div>`,
+()=>{const r=D.fields.map(x=>[x,eco(x)]),max=Math.max(1,...r.flatMap(([,e])=>[e.C,Math.abs(e.G)]));
+return`<h2>Celá pole, sezóna ${season}</h2><p class="mut">Nesklizené pole má zatím zisk v minusu o vynaložené náklady.</p><div class="wrap"><table>${ecoRows().map((c,i)=>`<tr>${c.map(v=>i?`<td>${typeof v=='number'?f(v,2):esc(v)}</td>`:`<th>${v}</th>`).join('')}</tr>`).join('')}</table></div><h2>Náklady a hrubý zisk (Kč)</h2><p class="mut">Šedá: náklady. Zelená: zisk. Červená: ztráta.</p>${r.map(([x,e])=>`<div class="card"><b>${esc(x.n)}</b><div class="bar" style="width:${e.C/max*100}%"></div>${kc(e.C)}<div class="bar" style="width:${Math.abs(e.G)/max*100}%;background:var(${e.G<0?'--red':'--acc'})"></div>${kc(e.G)}</div>`).join('')}`},
+()=>`<h2>Sentinel</h2><div class="card">${inp('raw','Základní GitHub Raw URL (napojíme později)',D.raw||'','url')}</div>${D.fields.map(x=>{const u=x.img||x.imgUrl;return`<div class="card"><b>${esc(x.n)}</b>${u?`<img alt="Snímek pole" src="${esc(u)}">`:'<p class="mut">Zatím bez snímku.</p>'}<div class="mut">${dt(x.imgDate)} ${esc(x.imgNote)}</div><button data-a="img" data-id="${esc(x.id)}">Vložit snímek</button></div>`}).join('')}`,
+()=>`<div class="grid"><button data-a="csvlog">Exportovat deník do CSV (Excel)</button><button data-a="csveco">Exportovat ekonomiku na 1 ha (CSV)</button><button data-a="json">Stáhnout zálohu dat (JSON)</button><label class="btn alt">Obnovit ze zálohy<input type="file" id="restore" accept=".json" hidden></label></div><p class="mut">Data jsou jen v tomto prohlížeči. Mezi mobilem a PC je přenesete zálohou.</p><button class="alt" data-a="wipe">Smazat ukázková i všechna data</button>`];
+
+function ecoRows(){const k=['H','P','A','C','t','R','G'],S={ha:0};k.forEach(i=>S[i]=0);const rows=[['Pole','Výměra ha','Plodina','Hnojiva Kč','Postřiky Kč','Agrotech. a nafta Kč','Náklady Kč','Sklizeň t','Tržba Kč','Hrubý zisk Kč']];for(const x of D.fields){const e=eco(x);S.ha+=num(x.ha);k.forEach(i=>S[i]+=e[i]);rows.push([x.n,num(x.ha),x.crop,...k.map(i=>e[i])])}rows.push(['CELKEM ZA FARMU',S.ha,'',...k.map(i=>S[i])]);return rows}
+function render(){const ys=[...new Set([season,seasonOf(today()),...D.logs.map(a=>a.season)])].sort((a,b)=>b-a);$('#season').innerHTML=ys.map(y=>`<option value="${esc(y)}" ${y===season?'selected':''}>Sezóna ${esc(y)}</option>`).join('');
+ $('#nav').innerHTML=['Přehled','Pole','Deník','Sklad','Zisk','Sentinel','Záloha'].map((n,i)=>`<button class="${i===tab?'on':''}" data-a="tab" data-id="${i}">${n}</button>`).join('');$('#m').innerHTML=views[tab]()}
+const close=()=>$('#ov').style.display='none';
+function modal(html,ok,label='Uložit'){$('#box').innerHTML=html+`<p id="msg"></p><div class="row">${ok?`<button id="ok">${label}</button>`:''}<button class="alt" id="no">Zavřít</button></div>`;$('#ov').style.display='block';$('#no').onclick=close;if(ok)$('#ok').onclick=()=>{const v={};$('#box').querySelectorAll('[name]').forEach(e=>v[e.name]=e.value.trim());const err=ok(v);if(err)$('#msg').textContent=err;else{close();if(save())0;render()}}}
+function alertBox(t){modal(`<p>${esc(t)}</p>`)}
+const inp=(n,l,v='',t='text')=>`<label>${l}<input name="${n}" type="${t}" value="${esc(v)}" ${t==='text'?'autocomplete="off"':''}></label>`;
+const dec=(n,l,v='')=>`<label>${l}<input name="${n}" inputmode="decimal" value="${esc(v)}"></label>`;
+const sel=(n,l,o,v)=>`<label>${l}<select name="${n}">${o.map(([k,t])=>`<option value="${esc(k)}" ${k===v?'selected':''}>${esc(t)}</option>`).join('')}</select></label>`;
+const opts=cat=>[['','Ruční zadání / nic'],...D.stock.filter(s=>s.cat===cat).map(s=>[s.id,`${s.n} (${f(s.qty,2)} ${s.unit})`])];
+const PL='Cena za jednotku Kč (prázdné = ze skladu)';
+const conv=(q,from,to)=>from===to?q:from==='kg'&&to==='t'?q/1000:from==='t'&&to==='kg'?q*1000:null;
+
+function logForm(type,old){if(!D.fields.length)return alertBox('Nejdřív přidejte pole.');let armed='';
+ let h=`<h2>${old?'Upravit: ':''}${T[type]}</h2>`+sel('field','Pole',D.fields.map(x=>[x.id,`${x.n} (${f(x.ha,2)} ha)`]),fid||D.fields[0].id)+inp('date','Datum provedení',today(),'date')+dec('season','Sezóna (rok sklizně)',seasonOf(today()));
+ const du=(a,v)=>sel('du','Jednotka dávky (na ha)',a.map(x=>[x,x+'/ha']),v);
+ if(type==='P')h+=sel('sid','Přípravek ze skladu',opts('Postřik'))+inp('name','Ruční název')+dec('dose','Dávka na ha')+du(['l','kg'])+dec('mp',PL)+dec('phi','Ochranná lhůta (dny)')+'<p class="tag" id="ph"></p>'+sel('purpose','Účel',['herbicid','fungicid','insekticid','morforegulátor'].map(x=>[x,x]))+inp('weather','Počasí a vítr');
+ if(type==='H')h+=sel('sid','Hnojivo ze skladu',opts('Hnojivo'))+inp('name','Ruční název (např. hnůj)')+dec('dose','Dávka na ha')+du(['kg','t'])+dec('mp',PL);
+ if(type==='A')h+=sel('op','Operace',['orba','podmítka','předseťová příprava','setí','válení'].map(x=>[x,x]))+inp('name','Název osiva (u setí)')+sel('sid','Osivo ze skladu',opts('Osivo'))+dec('dose','Výsevek na ha')+du(['kg','t'])+dec('mp',PL)+dec('fuel','Spotřeba nafty (l/ha)')+sel('nid','Naftu odečíst z',opts('Nafta'),D.stock.find(s=>s.cat==='Nafta')?.id)+dec('service','Cena nafty/služby Kč/ha (prázdné = z ceny nafty ve skladu)')+inp('note','Poznámka');
+ if(type==='S')h+=dec('yield','Sklizené množství (t celkem)')+dec('moist','Vlhkost (%)')+dec('price','Prodejní cena (Kč/t)',fld(fid||D.fields[0].id).price);
+ const back=k=>{if(old)for(const[i,q]of[[old.sid,old.used],[old.nid,old.fq]]){const o=stk(i);if(o&&q)o.qty=+(num(o.qty)+k*q).toFixed(4)}};
+ const run=v=>{const x=fld(v.field),ha=num(x.ha),s=stk(v.sid);if(!v.date||!(ha>0))return'Vyplňte datum a výměru pole.';
+  const a={id:uid(),type,field:v.field,date:v.date,season:num(v.season)||seasonOf(v.date),cost:0,name:s?.n||v.name},take=[];
+  const price=v.mp!==''&&v.mp!==undefined?num(v.mp):num(s?.price);
+  if(['dose','mp','fuel','service','yield','price','phi'].some(k=>num(v[k])<0))return'Hodnoty nesmí být záporné.';
+  if(type==='P'||type==='H'){if(!a.name||!(num(v.dose)>0))return'Vyberte nebo pojmenujte přípravek a zadejte dávku.';Object.assign(a,{dose:num(v.dose),du:v.du,phi:num(v.phi),purpose:v.purpose,weather:v.weather});if(!s){a.up=num(v.mp);a.cost=a.dose*ha*a.up}}
+  if(type==='A'){Object.assign(a,{op:v.op,note:v.note,fuel:num(v.fuel),seed:v.name,service:v.service,name:v.op+((s?.n||v.name)?', '+(s?.n||v.name):'')});if(s){a.dose=num(v.dose);a.du=v.du}}
+  if(s&&num(v.dose)>0){const q=conv(num(v.dose)*ha,v.du,s.unit);if(q===null)return`Jednotka ${v.du} nesedí se skladovou jednotkou ${s.unit}.`;take.push([s,q]);a.sid=s.id;a.used=q;a.up=price;a.cost+=q*price}
+  if(type==='A'){const n=stk(v.nid),q=num(v.fuel)*ha;if(n&&q){take.push([n,q]);a.nid=n.id;a.fq=q;a.fp=old?.nid===n.id&&old.fp!==undefined?old.fp:num(n.price)}a.cost+=v.service?num(v.service)*ha:(a.fq?q*a.fp:0)}
+  if(type==='S'){if(!(num(v.yield)>0))return'Zadejte sklizené množství.';Object.assign(a,{name:x.crop,t:num(v.yield),moist:num(v.moist),price:num(v.price)});
+   const early=D.logs.filter(l=>l.field===x.id&&l.phi&&l.season===a.season&&plus(l.date,l.phi)>v.date);if(early.length&&armed!==v.date+v.field){armed=v.date+v.field;return'POZOR: běží ochranná lhůta. Pokud je záznam správně, klikněte na Uložit znovu.'}}
+  for(const[i,q]of take)if(q>num(i.qty)+1e-9)return`Na skladě není dost: ${i.n}, potřeba ${f(q,3)} ${i.unit}. Nejdřív naskladněte.`;
+  for(const[i,q]of take)i.qty=+(num(i.qty)-q).toFixed(4);if(old){a.id=old.id;D.logs=D.logs.map(l=>l.id===old.id?a:l)}else D.logs.push(a);season=a.season};
+ modal(h,v=>{back(1);const err=run(v);if(err)back(-1);return err});
+ const b=$('#box');
+ if(old){const o={...old,mp:old.up??(old.used?old.cost/old.used:''),yield:old.t,name:type==='A'?old.seed:old.sid?'':old.name};for(const e of b.querySelectorAll('[name]'))if(o[e.name]!==undefined)e.value=o[e.name];else if(e.name==='sid'||e.name==='nid')e.value=''}
+ const up=()=>{const p=$('#ph'),d=b.querySelector('[name=date]').value;if(p)p.textContent=d?'Nejbližší sklizeň: '+dt(plus(d,b.querySelector('[name=phi]').value)):''};
+ b.oninput=up;b.onchange=e=>{const n=e.target.name,s=stk(e.target.value);if(n==='sid')b.querySelector('[name=mp]').value='';if(n==='sid'&&s&&type!=='A'){const u=b.querySelector('[name=du]');u.value=s.unit==='l'?'l':type==='H'?'kg':'kg'}if(n==='field'&&type==='S')b.querySelector('[name=price]').value=fld(e.target.value).price;up()};up()}
+
+async function download(name,text){try{const d=window.claude?.use&&await claude.use('downloads');if(d)await d.save({filename:name,data:text});else{const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([text]));a.download=name;a.click()}}catch(e){alertBox('Soubor se nestáhl. Zkuste to znovu a stažení potvrďte.')}}
+const csv=r=>'\ufeff'+r.map(x=>x.map(v=>{let s=typeof v=='number'?String(+v.toFixed(3)).replace('.',','):String(v??'');if(typeof v!='number'&&/^[=+\-@]/.test(s))s="'"+s;return'"'+s.replace(/"/g,'""')+'"'}).join(';')).join('\r\n');
+
+let arm=null;
+document.addEventListener('click',e=>{const b=e.target.closest('[data-a]');if(!b)return;const a=b.dataset.a,id=b.dataset.id;
+ if(a.startsWith('del')||a==='wipe'){if(arm!==b){arm=b;b.textContent='Opravdu smazat? Klikněte znovu';return}}
+ if(a==='tab'){tab=+id;fid=null}if(a==='open')fid=id;if(a==='back')fid=null;
+ if(a==='log')return logForm(id);if(a==='edit'){const l=D.logs.find(x=>x.id===id);return logForm(l.type,l)}
+ if(a==='dellog'){const l=D.logs.find(x=>x.id===id);for(const[s,q]of[[l.sid,l.used],[l.nid,l.fq]]){const i=stk(s);if(i&&q)i.qty=+(num(i.qty)+num(q)).toFixed(4)}D.logs=D.logs.filter(x=>x!==l);save()}
+ if(a==='delfield'){D.fields=D.fields.filter(x=>x.id!==id);D.logs=D.logs.filter(x=>x.field!==id);fid=null;save()}
+ if(a==='wipe'){D={fields:[],stock:[],logs:[]};broken=false;save()}
+ if(a==='field'){const x=fld(id)||{};return modal('<h2>Pole</h2>'+inp('n','Název honu',x.n)+dec('ha','Výměra (ha)',x.ha)+inp('lpis','Kód DPB / LPIS',x.lpis)+inp('crop','Aktuální plodina',x.crop)+dec('price','Očekávaná cena (Kč/t)',x.price)+inp('gps','GPS (šířka, délka) pro Copernicus',x.gps)+inp('note','Poznámka',x.note),v=>{if(!v.n||!(num(v.ha)>0))return'Vyplňte název a výměru.';Object.assign(v,{ha:num(v.ha),price:num(v.price)});id?Object.assign(x,v):D.fields.push({id:uid(),...v})})}
+ if(a==='item'){const x=stk(id)||{};return modal('<h2>Skladová položka</h2>'+inp('n','Název',x.n)+sel('cat','Kategorie',['Hnojivo','Postřik','Osivo','Nafta'].map(v=>[v,v]),x.cat)+dec('qty','Množství',x.qty)+sel('unit','Jednotka',['l','kg','t'].map(v=>[v,v]),x.unit)+dec('price','Průměrná cena Kč za jednotku',x.price)+dec('min','Limit upozornění',x.min),v=>{if(!v.n)return'Vyplňte název.';for(const k of['qty','price','min'])v[k]=num(v[k]);id?Object.assign(x,v):D.stock.push({id:uid(),...v})})}
+ if(a==='recv'){if(!D.stock.length)return alertBox('Nejdřív založte položku ve Skladu.');return modal('<h2>Příjem na sklad</h2>'+sel('sid','Položka',D.stock.map(s=>[s.id,`${s.n} (${s.unit})`]))+dec('qty','Množství')+dec('price','Nákupní cena Kč za jednotku'),v=>{const s=stk(v.sid),q=num(v.qty),p=num(v.price),old=num(s.qty);if(!(q>0&&p>0))return'Zadejte množství i cenu.';s.price=(old*num(s.price)+q*p)/(old+q);s.qty=+(old+q).toFixed(4)})}
+ if(a==='img'){const x=fld(id);return modal('<h2>Snímek pole</h2>'+inp('url','URL obrázku z repozitáře (https)',x.imgUrl)+'<label>Nebo nahrát z mobilu či disku<input type="file" id="file" accept="image/*"></label><input type="hidden" name="data" id="data">'+inp('d','Datum snímku',x.imgDate||today(),'date')+inp('note','Oblačnost / NDVI',x.imgNote),v=>{if(v.url&&!/^https:\/\//.test(v.url))return'URL musí začínat https://';x.imgUrl=v.url;x.imgDate=v.d;x.imgNote=v.note;if(v.data)x.img=v.data;else if(v.url)x.img=''}),void($('#file').onchange=ev=>{const i=new Image,u=URL.createObjectURL(ev.target.files[0]);i.onload=()=>{const c=document.createElement('canvas'),k=Math.min(1,900/Math.max(i.width,i.height));c.width=i.width*k;c.height=i.height*k;c.getContext('2d').drawImage(i,0,0,c.width,c.height);$('#data').value=c.toDataURL('image/jpeg',.75);URL.revokeObjectURL(u);$('#msg').textContent='Snímek je připraven, uložte ho.'};i.onerror=()=>$('#msg').textContent='Tento soubor nejde načíst jako obrázek.';i.src=u})}
+ if(a==='csvlog')return download('denik-zasahu.csv',csv([['Datum','Sezóna','Typ','Pole','DPB','Výměra ha','Název','Dávka/ha','Jednotka','Ochranná lhůta','Účel','Počasí','Nafta l/ha','Sklizeň t','Vlhkost %','Kč/t','Náklady Kč','Poznámka'],...logs().map(l=>{const x=fld(l.field)||{};return[l.date,l.season,T[l.type],x.n,x.lpis,num(x.ha),l.name,l.dose,l.du,l.phi,l.purpose,l.weather,l.fuel,l.t,l.moist,l.price,l.cost,l.note]})]));
+ if(a==='csveco')return download(`ekonomika-${season}.csv`,csv(ecoRows()));
+ if(a==='json')return download(`farma-zaloha-${today()}.json`,JSON.stringify(D));
+ render()});
+document.addEventListener('change',e=>{const t=e.target;if(t.name==='raw'&&tab===5){D.raw=t.value.trim();save()}if(t.id==='season'){season=+t.value;render()}if(t.dataset.f){flt[t.dataset.f]=t.value;render()}
+ if(t.id==='restore'){const r=new FileReader;r.onload=()=>{let d;try{d=JSON.parse(r.result);if(!valid(d)||d.logs.some(l=>typeof l.date!='string'))throw 1}catch(x){return alertBox('Tohle není platná záloha.')}modal('<p>Záloha nahradí všechna současná data.</p>',()=>{D=d;broken=false;fid=null},'Obnovit')};r.readAsText(t.files[0]);t.value=''}});
+Store.load().then(d=>{if(d){if(!valid(d))throw 1;D=d}}).catch(()=>broken=true).finally(()=>{D=D||seed();season=logs()[0]?.season||seasonOf(today());render()});
+const icon=n=>{const c=document.createElement('canvas');c.width=c.height=n;const g=c.getContext('2d');g.fillStyle='#14532d';g.fillRect(0,0,n,n);g.fillStyle='#fff';g.font=`bold ${n/2}px sans-serif`;g.textAlign='center';g.textBaseline='middle';g.fillText('FF',n/2,n/2);return c.toDataURL()};
+const link=(rel,href)=>document.head.append(Object.assign(document.createElement('link'),{rel,href}));
+const here=location.href.split(/[?#]/)[0];
+link('apple-touch-icon',icon(180));
+link('manifest','data:application/manifest+json,'+encodeURIComponent(JSON.stringify({name:'Farma Flídr – Osík 119',short_name:'Farma Flídr',start_url:here,scope:new URL('./',here).href,display:'standalone',background_color:'#14532d',theme_color:'#14532d',icons:[192,512].map(n=>({src:icon(n),sizes:n+'x'+n,type:'image/png'}))})));
+if('serviceWorker'in navigator)navigator.serviceWorker.register('sw.js').catch(()=>{});
+</script></body></html>
