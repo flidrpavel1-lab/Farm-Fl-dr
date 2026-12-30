@@ -1,5 +1,5 @@
 // Při každém nasazení zvyšte verzi.
-const VERSION = 'v1.1.0';
+const VERSION = 'v1.2.0';
 const CACHE = 'flidr-' + VERSION;
 const XLS = 'https://cdnjs.cloudflare.com/ajax/libs/exceljs/4.4.0/exceljs.min.js';
 const FILES = ['./', 'index.html', 'storage.js', 'manifest.json', XLS,
